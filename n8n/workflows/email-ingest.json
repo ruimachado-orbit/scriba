@@ -1,0 +1,84 @@
+{
+  "name": "Scriba - Email Ingest",
+  "nodes": [
+    {
+      "parameters": {
+        "format": "resolved",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "forceReconnect": 60
+        },
+        "postProcessAction": "read"
+      },
+      "id": "imap-trigger",
+      "name": "On Email Received (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "credentials": {
+        "imap": {
+          "id": "REPLACE_WITH_IMAP_CREDENTIAL_ID",
+          "name": "Scriba Ingest Mailbox"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ {\n  \"subject\": $json.subject || \"\",\n  \"from\": ($json.from && $json.from.value && $json.from.value[0] ? $json.from.value[0].address : \"\"),\n  \"body_text\": $json.textPlain || \"\",\n  \"body_html\": $json.textHtml || \"\",\n  \"enrich\": true\n} }}",
+        "options": {}
+      },
+      "id": "build-payload",
+      "name": "Build Ingest Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SCRIBA_API_INTERNAL_URL }}/api/v1/email/ingest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Ingest-Token",
+              "value": "={{ $env.SCRIBA_INGEST_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false
+            }
+          }
+        }
+      },
+      "id": "post-to-api",
+      "name": "POST to Scriba API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    }
+  ],
+  "connections": {
+    "On Email Received (IMAP)": {
+      "main": [[{ "node": "Build Ingest Payload", "type": "main", "index": 0 }]]
+    },
+    "Build Ingest Payload": {
+      "main": [[{ "node": "POST to Scriba API", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [{ "name": "scriba" }]
+}

@@ -1,0 +1,28 @@
+# env / secrets
+.env
+*.env
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# models / data
+/models/
+/data/
+*.onnx
+*.safetensors
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/

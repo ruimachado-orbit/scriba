@@ -1,0 +1,57 @@
+# Podman/Docker compatible compose stack.
+#   api  - the Scriba document-intelligence service (this repo)
+#   n8n  - email-trigger + orchestration layer that watches IMAP and calls api
+#
+# Bring up with:  make up      (wraps `podman compose up -d --build`)
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Containerfile
+      args:
+        # Set to "true" to bake the docling + paddleocr-vl stack into the image.
+        INSTALL_ML: "false"
+    image: scriba-api:local
+    container_name: scriba-api
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${SCRIBA_API_PORT:-8000}:8000"
+    volumes:
+      - model_cache:/models
+      - ingest_data:/data
+    # For GPU OCR (uncomment, requires the CDI/nvidia-container-toolkit):
+    # devices:
+    #   - nvidia.com/gpu=all
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  n8n:
+    image: docker.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-0.0.0.0}
+      - N8N_PORT=5678
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:-change-me-too}
+      # Exposed to the workflow so the HTTP node knows where to POST.
+      - SCRIBA_API_INTERNAL_URL=${SCRIBA_API_INTERNAL_URL:-http://api:8000}
+      - SCRIBA_INGEST_TOKEN=${SCRIBA_INGEST_TOKEN}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    depends_on:
+      - api
+
+volumes:
+  model_cache:
+  ingest_data:
+  n8n_data:
